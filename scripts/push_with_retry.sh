@@ -37,8 +37,13 @@ cd "$REPO_DIR" || exit 1
 
 mask() { sed -E 's#https://[^@ /]+@github\.com#https://***@github.com#g'; }
 log()  { echo "[$(TZ=Asia/Shanghai date '+%F %T %Z')] $*" | tee -a "$LOG"; }
-cleanup() { rm -f "$TMP"; }
+# 无论正常结束还是被中断，都清除临时文件并把 remote 恢复为无凭据 URL，避免令牌残留在 .git/config
+cleanup() {
+  rm -f "$TMP"
+  git -C "$REPO_DIR" remote set-url origin "$REPO_HTTPS" 2>/dev/null || true
+}
 trap cleanup EXIT
+trap 'exit 1' TERM INT
 
 # 若当天 4 个数据文件尚有未提交改动，先只提交这 4 个文件（不碰无关文件）
 FILES=(
